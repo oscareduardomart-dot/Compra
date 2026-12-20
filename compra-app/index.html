@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16a34a">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Compra</title>
+<style>
+  :root { --bg:#f5f7f4; --card:#fff; --text:#1f2937; --muted:#6b7280; --ok:#16a34a; --warn:#d97706; --line:#e5e7eb; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); }
+  header { position:sticky; top:0; background:var(--ok); color:#fff; padding:14px 16px; z-index:5; }
+  header h1 { margin:0; font-size:18px; }
+  header .sub { font-size:15px; font-weight:600; margin-top:4px; }
+  main { padding:12px; max-width:560px; margin:0 auto; padding-bottom:90px; }
+  section { background:var(--card); border-radius:12px; padding:12px; margin-bottom:12px; box-shadow:0 1px 2px rgba(0,0,0,.05); }
+  h2 { font-size:15px; margin:0 0 8px; }
+  input { width:100%; padding:12px; font-size:16px; border:1px solid var(--line); border-radius:10px; margin-bottom:8px; }
+  .row { display:flex; gap:8px; align-items:center; }
+  .row > input { flex:1; margin-bottom:0; }
+  button { padding:12px 14px; font-size:15px; border:0; border-radius:10px; background:var(--ok); color:#fff; cursor:pointer; }
+  button.secondary { background:#e5e7eb; color:var(--text); }
+  button.small { padding:6px 10px; font-size:13px; }
+  button.big { width:100%; padding:16px; font-size:17px; margin-top:12px; }
+  button.chip { background:#ecfdf5; color:#065f46; padding:10px 12px; margin:4px 4px 0 0; }
+  .chip.on { background:var(--ok); color:#fff; }
+  .item { display:flex; align-items:center; gap:8px; padding:4px 0; border-bottom:1px solid var(--line); }
+  .name-btn { flex:1; background:none; color:var(--text); text-align:left; padding:12px 0; font-size:16px; border-radius:0; }
+  .name-btn small { display:block; color:var(--muted); font-size:13px; }
+  .muted { color:var(--muted); font-size:13px; }
+  .warn { color:var(--warn); font-weight:600; }
+  .line { padding:6px 0; border-bottom:1px solid var(--line); }
+  .total { font-weight:700; border-bottom:0; font-size:17px; }
+  .tk { padding:10px 0; border-bottom:1px solid var(--line); }
+  .tk .muted { margin:4px 0 6px; }
+  .detail { display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; }
+  .detail input { padding:10px; font-size:15px; margin:0; }
+  .detail .lt { grid-column:1 / -1; font-size:14px; color:var(--muted); }
+  select { width:100%; padding:12px; font-size:16px; border:1px solid var(--line); border-radius:10px; margin-bottom:8px; background:#fff; }
+  .big-num { font-size:28px; font-weight:700; margin:4px 0; }
+  .bar { height:10px; background:#e5e7eb; border-radius:6px; overflow:hidden; margin:4px 0 10px; }
+  .bar div { height:100%; background:var(--ok); }
+  .bar-row { padding:4px 0; }
+  .tabbar { position:fixed; bottom:0; left:0; right:0; display:flex; background:#fff; border-top:1px solid var(--line); padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px)); z-index:6; }
+  .tab { flex:1; background:none; color:var(--muted); font-size:14px; padding:10px 4px; }
+  .tab.on { color:var(--ok); font-weight:700; }
+  dialog { border:0; border-radius:14px; padding:16px; width:94%; max-width:460px; max-height:90vh; overflow:auto; }
+  dialog::backdrop { background:rgba(0,0,0,.4); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1 style="display:flex;align-items:center;gap:8px"><img src="icon-192.png" alt="" width="28" height="28" style="border-radius:7px">Compra</h1>
+  <div class="sub" id="sumHead"></div>
+</header>
+
+<div id="errBox" style="display:none;background:#fee2e2;color:#991b1b;padding:10px 12px;font-size:14px"></div>
+
+<main id="viewCompra">
+
+  <section>
+    <h2>Añadir a la lista</h2>
+    <div class="row">
+      <input id="newItem" placeholder="¿Qué se ha acabado?">
+      <button id="addBtn">Añadir</button>
+    </div>
+    <div id="chips"></div>
+  </section>
+
+  <section>
+    <h2>Por coger</h2>
+    <div id="list"></div>
+    <p class="muted" id="emptyList"></p>
+  </section>
+
+  <section>
+    <h2>En el carro</h2>
+    <div id="cart"></div>
+    <p class="muted" id="emptyCart"></p>
+    <div class="row line total" id="cartTotal" style="margin-top:8px"></div>
+    <button id="pay" class="big">Pagar en caja</button>
+  </section>
+
+  <section>
+    <h2>Compra en curso</h2>
+    <div id="session"></div>
+    <button id="closeSession" class="big secondary">Cerrar compra completa</button>
+  </section>
+
+  <section>
+    <h2>Gasto del mes</h2>
+    <div id="monthly"></div>
+  </section>
+
+  <section>
+    <h2>Tickets</h2>
+    <div id="tickets"></div>
+  </section>
+
+</main>
+
+<main id="viewHist" hidden>
+  <section>
+    <h2>Histórico</h2>
+    <select id="histMonth"></select>
+    <div id="histSummary"></div>
+  </section>
+  <section>
+    <h2>Gasto por tienda</h2>
+    <div id="histStores"></div>
+  </section>
+  <section>
+    <h2>Tickets del mes</h2>
+    <div id="histTickets"></div>
+  </section>
+</main>
+
+<nav class="tabbar">
+  <button id="tabCompra" class="tab on">🛒 Compra</button>
+  <button id="tabHist" class="tab">📊 Histórico</button>
+</nav>
+
+<!-- Al coger un producto: precio del pack, unidades por pack y unidades que lleváis -->
+<dialog id="dlgEntry">
+  <h2 id="entryTitle"></h2>
+  <p class="muted">Rellenad lo que sepáis. Si no tiene precio (por ejemplo, verdura al peso), dejadlo vacío.</p>
+  <div class="row" style="margin-bottom:8px">
+    <span class="muted" style="flex:1">Cantidad en:</span>
+    <button id="modeUds" class="small secondary">Unidades</button>
+    <button id="modePacks" class="small">Packs</button>
+  </div>
+  <div class="detail">
+    <input id="eP" type="text" inputmode="decimal" placeholder="Precio pack € (ej: 3,60)">
+    <input id="eK" type="text" inputmode="numeric" placeholder="Uds por pack">
+    <input id="eQ" type="text" inputmode="numeric" placeholder="Uds llevadas">
+    <span class="lt" id="eLt"></span>
+  </div>
+  <input id="eT" type="text" inputmode="decimal" placeholder="O precio total a mano (ej: verdura 2,35)" style="margin-top:10px">
+  <div class="row" style="margin-top:12px">
+    <button id="eOk" style="flex:1">Al carro</button>
+    <button id="eCancel" class="secondary">Cancelar</button>
+  </div>
+</dialog>
+
+<!-- Al pagar: tienda y total del ticket -->
+<dialog id="dlgPay">
+  <h2>Pagar en caja</h2>
+  <p class="muted">¿Dónde pagáis?</p>
+  <div id="storeChips"></div>
+  <div class="row" style="margin-top:8px">
+    <input id="storeNew" placeholder="Otra tienda...">
+    <button id="storeAdd" class="secondary">+</button>
+  </div>
+  <p class="muted" style="margin-top:12px">Marcad lo que habéis pagado aquí. Lo que no marquéis se queda en el carro para la siguiente tienda.</p>
+  <div id="payItems"></div>
+  <p class="muted" id="paySum" style="margin-top:8px"></p>
+  <input id="ticketTotal" type="text" inputmode="decimal" placeholder="Total del ticket (€)">
+  <p class="muted warn" id="payDiff"></p>
+  <div class="row">
+    <button id="savePay" style="flex:1">Guardar ticket</button>
+    <button id="cancelPay" class="secondary">Cancelar</button>
+  </div>
+</dialog>
+
+<script>
+// ---------- Datos ----------
+// Misma clave que las versiones anteriores, para no perder lo ya guardado.
+// Más adelante esta capa se cambia por el Worker de Cloudflare (D1) para sincronizar.
+const KEY = 'compra-v2';
+function loadState() {
+  try { return JSON.parse(localStorage.getItem(KEY) || 'null'); }
+  catch (e) {
+    // Datos corruptos: guardamos copia de seguridad y arrancamos limpio
+    try { localStorage.setItem(KEY + '-backup', localStorage.getItem(KEY)); } catch (_) {}
+    return null;
+  }
+}
+let S = loadState() || { items:[], stores:[], tickets:[], memo:{} };
+
+function showErr(msg) {
+  errBox.style.display = 'block';
+  errBox.innerHTML = '';
+  const t = document.createElement('div');
+  t.textContent = 'Error al cargar: ' + msg;
+  const b = document.createElement('button');
+  b.className = 'small secondary';
+  b.style.marginTop = '6px';
+  b.textContent = 'Reiniciar datos de este móvil';
+  b.onclick = resetAll;
+  errBox.append(t, b);
+}
+function resetAll() {
+  if (!confirm('Se borran los datos guardados en este móvil. ¿Continuar?')) return;
+  localStorage.removeItem(KEY);
+  location.reload();
+}
+window.addEventListener('error', e => showErr(e.message));
+window.addEventListener('unhandledrejection', e => showErr(String(e.reason)));
+S.items = S.items || [];
+S.stores = S.stores || [];
+S.tickets = S.tickets || [];
+S.memo = S.memo || {};
+S.sessionStart = S.sessionStart || 0;   // inicio de la compra en curso (0 = todos los tickets)
+let selStore = null;
+let entryId = null;
+
+const $ = id => document.getElementById(id);
+const uid = () => Math.random().toString(36).slice(2, 10);
+const eur = n => (Number(n) || 0).toLocaleString('es-ES', { style:'currency', currency:'EUR' });
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = v => parseFloat(String(v).replace(',', '.'));
+const nameOf = x => typeof x === 'string' ? x : x.name;
+
+function save() { localStorage.setItem(KEY, JSON.stringify(S)); render(); }
+
+// ---------- Lista ----------
+function addItem(name) {
+  name = (name || '').trim();
+  if (!name) return;
+  if (S.items.some(i => i.name.toLowerCase() === name.toLowerCase())) return;
+  S.items.push({ id: uid(), name, cart: null });
+  save();
+}
+function removeItem(id) { S.items = S.items.filter(i => i.id !== id); save(); }
+function inCart() { return S.items.filter(i => i.cart); }
+function pending() { return S.items.filter(i => !i.cart); }
+
+function knownNames() {
+  const set = new Set();
+  S.items.forEach(i => set.add(i.name));
+  S.tickets.forEach(t => t.items.forEach(x => set.add(nameOf(x))));
+  return [...set];
+}
+
+// ---------- Coger un producto ----------
+function lineTotal(pp, pk, q) {
+  if (isNaN(pp) || !pk || !q) return null;
+  return Math.round((pp / pk) * q * 100) / 100;
+}
+let entryMode = 'packs';
+function entryLine() {
+  const manual = num(eT.value);
+  if (!isNaN(manual)) return Math.round(manual * 100) / 100;   // precio total escrito a mano
+  const pp = num(eP.value), pk = parseInt(eK.value), q = parseInt(eQ.value) || 1;
+  if (isNaN(pp)) return null;
+  if (entryMode === 'packs') return Math.round(pp * q * 100) / 100;   // precio pack × nº de packs
+  if (!pk) return null;                                                // precio pack ÷ uds × uds llevadas
+  return Math.round((pp / pk) * q * 100) / 100;
+}
+function setMode(m) {
+  entryMode = m;
+  modeUds.className = m === 'uds' ? 'small' : 'small secondary';
+  modePacks.className = m === 'packs' ? 'small' : 'small secondary';
+  eQ.placeholder = m === 'packs' ? 'Nº de packs' : 'Uds llevadas';
+  updEntry();
+}
+modeUds.onclick = () => { setMode('uds'); };
+modePacks.onclick = () => { setMode('packs'); };
+function updEntry() {
+  const t = entryLine();
+  const pp = num(eP.value), pk = parseInt(eK.value);
+  const unit = (!isNaN(pp) && pk) ? pp / pk : null;
+  const parts = [];
+  if (unit != null) parts.push(eur(unit) + ' por unidad');
+  if (t != null) parts.push('total ' + eur(t));
+  if (entryMode === 'packs' && pk && !isNaN(pp)) parts.push(`${pk * (parseInt(eQ.value) || 1)} uds en total`);
+  else if (unit != null) parts.push('pon cuántas uds llevas para ver el total');
+  eLt.textContent = parts.length ? parts.join(' · ') : 'Déjalo vacío si no tiene precio conocido';
+}
+[eP, eK, eQ, eT].forEach(x => x.addEventListener('input', updEntry));
+
+function openEntry(id) {
+  entryId = id;
+  const it = S.items.find(i => i.id === id);
+  const m = S.memo[it.name] || {};
+  const c = it.cart || {};
+  entryTitle.textContent = it.name;
+  eP.value = c.pp ?? m.pp ?? '';
+  eK.value = c.pk ?? m.pk ?? '';
+  eQ.value = c.qty ?? '';
+  eT.value = c.manual ? c.total : '';
+  setMode(it.cart ? (it.cart.mode || 'uds') : 'packs');
+  dlgEntry.showModal();
+  eQ.focus();
+}
+eOk.onclick = () => {
+  const it = S.items.find(i => i.id === entryId);
+  if (!it) return;
+  const pp = num(eP.value), pk = parseInt(eK.value), q = parseInt(eQ.value);
+  it.cart = {
+    pp: isNaN(pp) ? null : pp,
+    pk: pk || null,
+    qty: q || (isNaN(pp) ? null : 1),
+    mode: entryMode,
+    manual: !isNaN(num(eT.value)),
+    total: entryLine()
+  };
+  if (!isNaN(pp) && pk) S.memo[it.name] = { pp, pk };
+  dlgEntry.close();
+  save();
+};
+eCancel.onclick = () => dlgEntry.close();
+
+// ---------- Pagar ----------
+function openPay() {
+  if (!inCart().length) { alert('El carro está vacío'); return; }
+  selStore = null;
+  ticketTotal.value = '';
+  payPicked = new Set(inCart().map(i => i.id));
+  renderPayItems();
+  renderStores();
+  updPay();
+  dlgPay.showModal();
+}
+function renderStores() {
+  storeChips.innerHTML = '';
+  S.stores.forEach(s => {
+    const b = document.createElement('button');
+    const on = s === selStore;
+    b.className = 'chip' + (on ? ' on' : '');
+    b.textContent = on ? '✓ ' + s : s;
+    b.onclick = () => { selStore = s; renderStores(); };
+    storeChips.appendChild(b);
+  });
+}
+let payPicked = new Set();
+function renderPayItems() {
+  payItems.innerHTML = '';
+  inCart().forEach(i => {
+    const l = document.createElement('label');
+    l.style.cssText = 'display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.style.cssText = 'width:22px;height:22px;margin:0';
+    cb.checked = payPicked.has(i.id);
+    cb.onchange = () => { if (cb.checked) payPicked.add(i.id); else payPicked.delete(i.id); updPay(); };
+    const sp = document.createElement('span');
+    sp.style.flex = '1';
+    sp.textContent = i.name;
+    let pr;
+    if (i.cart.total != null) {
+      pr = document.createElement('strong');
+      pr.textContent = eur(i.cart.total);
+    } else {
+      pr = document.createElement('input');
+      pr.type = 'text';
+      pr.inputMode = 'decimal';
+      pr.placeholder = '€ total';
+      pr.style.cssText = 'width:95px;padding:8px;margin:0;font-size:15px';
+      pr.onchange = () => {
+        const v = num(pr.value);
+        if (isNaN(v)) return;
+        i.cart.total = Math.round(v * 100) / 100;
+        i.cart.manual = true;
+        save();
+        updPay();
+      };
+    }
+    l.append(cb, sp, pr);
+    payItems.appendChild(l);
+  });
+}
+function cartSum() { return inCart().reduce((a, i) => a + (i.cart.total || 0), 0); }
+function updPay() {
+  const sum = inCart().filter(i => payPicked.has(i.id)).reduce((a, i) => a + (i.cart.total || 0), 0);
+  paySum.textContent = `Productos con precio en el carro: ${eur(sum)}`;
+  const tt = num(ticketTotal.value);
+  payDiff.textContent = isNaN(tt) ? '' : `Diferencia con el ticket: ${eur(tt - sum)}`;
+}
+ticketTotal.addEventListener('input', updPay);
+
+$('storeAdd').onclick = () => {
+  const n = storeNew.value.trim();
+  if (!n) return;
+  const found = S.stores.find(s => s.toLowerCase() === n.toLowerCase());
+  selStore = found || n;
+  if (!found) S.stores.push(n);
+  storeNew.value = '';
+  renderStores();
+  save();
+};
+
+savePay.onclick = () => {
+  let total = num(ticketTotal.value);
+  if (!selStore) { alert('Elige la tienda'); return; }
+  if (isNaN(total)) {
+    total = inCart().filter(i => payPicked.has(i.id)).reduce((a, i) => a + (i.cart.total || 0), 0);
+  }
+  const chosen = inCart().filter(i => payPicked.has(i.id));
+  if (!chosen.length) { alert('Marca al menos un producto'); return; }
+  const entries = chosen.map(i => ({ name: i.name, qty: i.cart.qty, total: i.cart.total }));
+  S.tickets.push({ id: uid(), store: selStore, total: +total.toFixed(2), date: Date.now(), items: entries });
+  S.items = S.items.filter(i => !(i.cart && payPicked.has(i.id)));   // solo lo pagado sale de la lista
+  dlgPay.close();
+  save();
+};
+cancelPay.onclick = () => dlgPay.close();
+$('pay').onclick = openPay;
+
+function delTicket(id) {
+  if (!confirm('¿Borrar este ticket?')) return;
+  S.tickets = S.tickets.filter(t => t.id !== id);
+  save();
+}
+
+function describe(x) {
+  if (typeof x === 'string') return esc(x);
+  const parts = [esc(x.name)];
+  if (x.qty) parts.push('×' + x.qty);
+  if (x.total != null) parts.push('(' + eur(x.total) + ')');
+  return parts.join(' ');
+}
+
+// ---------- Render ----------
+function render() {
+  // Cabecera
+  const cs = cartSum();
+  const sess = sessionTickets();
+  const sessTotal = sess.reduce((a, t) => a + t.total, 0);
+  sumHead.textContent = `Carro: ${eur(cs)} · Compra: ${eur(sessTotal)} · Por coger: ${pending().length}`;
+
+  // Sugerencias
+  chips.innerHTML = '';
+  knownNames()
+    .filter(n => !S.items.some(i => i.name.toLowerCase() === n.toLowerCase()))
+    .slice(0, 15)
+    .forEach(n => {
+      const b = document.createElement('button');
+      b.className = 'chip';
+      b.textContent = n;
+      b.onclick = () => addItem(n);
+      chips.appendChild(b);
+    });
+
+  // Por coger
+  list.innerHTML = '';
+  pending().forEach(i => {
+    const d = document.createElement('div');
+    d.className = 'item';
+    d.innerHTML = `<button class="name-btn">${esc(i.name)}</button><button class="secondary small">✕</button>`;
+    d.querySelector('.name-btn').onclick = () => openEntry(i.id);
+    d.querySelector('.secondary').onclick = () => removeItem(i.id);
+    list.appendChild(d);
+  });
+  emptyList.textContent = pending().length ? '' : 'Nada pendiente.';
+
+  // Carro
+  cart.innerHTML = '';
+  inCart().forEach(i => {
+    const d = document.createElement('div');
+    d.className = 'item';
+    const unit = (i.cart.pp != null && i.cart.pk) ? eur(i.cart.pp / i.cart.pk) + ' por unidad' : '';
+    const detail = [
+      i.cart.qty
+        ? (i.cart.mode === 'packs'
+            ? `${i.cart.qty} packs${i.cart.pk ? ' (' + (i.cart.qty * i.cart.pk) + ' uds)' : ''}`
+            : `${i.cart.qty} uds`)
+        : 'toca para poner cantidad',
+      i.cart.pk ? 'pack de ' + i.cart.pk : '',
+      unit
+    ].filter(Boolean).join(' · ');
+    d.innerHTML = `<button class="name-btn">${esc(i.name)}<small>${detail}</small></button>
+      <strong style="white-space:nowrap">${i.cart.total != null ? eur(i.cart.total) : 'sin precio'}</strong>
+      <button class="secondary small">✕</button>`;
+    d.querySelector('.name-btn').onclick = () => openEntry(i.id);
+    d.querySelector('.secondary').onclick = () => { i.cart = null; save(); };
+    cart.appendChild(d);
+  });
+  emptyCart.textContent = inCart().length ? '' : 'El carro está vacío. Tocad un producto de "Por coger" al meterlo.';
+  cartTotal.innerHTML = `<span style="flex:1">Total del carro</span><strong>${eur(cs)}</strong>`;
+
+  // Compra en curso: todos los tickets desde que se cerró la última compra completa
+  const bySess = {};
+  sess.forEach(t => bySess[t.store] = (bySess[t.store] || 0) + t.total);
+  session.innerHTML = sess.length
+    ? Object.entries(bySess).map(([s, v]) => `<div class="row line"><span style="flex:1">${esc(s)}</span><strong>${eur(v)}</strong></div>`).join('')
+      + `<div class="row line total"><span style="flex:1">Total de la compra (${sess.length} tickets)</span><strong>${eur(sessTotal)}</strong></div>`
+    : '<p class="muted">Todavía no hay tickets en esta compra. Cada vez que paguéis en una tienda aparecerá aquí.</p>';
+
+  // Gasto del mes
+  const now = new Date();
+  const month = S.tickets.filter(t => {
+    const d = new Date(t.date);
+    return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+  });
+  const byStore = {};
+  month.forEach(t => byStore[t.store] = (byStore[t.store] || 0) + t.total);
+  const monthTotal = month.reduce((a, t) => a + t.total, 0);
+  monthly.innerHTML = month.length
+    ? Object.entries(byStore).map(([s, v]) => `<div class="row line"><span style="flex:1">${esc(s)}</span><strong>${eur(v)}</strong></div>`).join('')
+      + `<div class="row line total"><span style="flex:1">Total del mes</span><strong>${eur(monthTotal)}</strong></div>`
+    : '<p class="muted">Sin tickets este mes.</p>';
+
+  // Tickets
+  tickets.innerHTML = S.tickets.length
+    ? [...S.tickets].reverse().slice(0, 40).map(t => {
+        const prodSum = t.items.reduce((a, x) => a + (typeof x === 'object' && x.total != null ? x.total : 0), 0);
+        const diff = +(t.total - prodSum).toFixed(2);
+        const names = t.items.length ? t.items.map(describe).join(', ') : 'sin productos marcados';
+        return `
+        <div class="tk">
+          <div class="row"><strong style="flex:1">${esc(t.store)}</strong><strong>${eur(t.total)}</strong></div>
+          <div class="muted">${new Date(t.date).toLocaleDateString('es-ES')} · ${names}</div>
+          ${t.items.length ? `<div class="muted">Productos con precio: ${eur(prodSum)}${diff ? ` · <span class="warn">dif. ${eur(diff)}</span>` : ''}</div>` : ''}
+          <button class="secondary small" data-del="${t.id}" style="margin-top:6px">Borrar</button>
+        </div>`;
+      }).join('')
+    : '<p class="muted">Todavía no hay tickets.</p>';
+  tickets.querySelectorAll('[data-del]').forEach(b => b.onclick = () => delTicket(b.dataset.del));
+  if (!viewHist.hidden) renderHist();
+}
+
+// ---------- Eventos ----------
+function sessionTickets() { return S.tickets.filter(t => t.date >= S.sessionStart); }
+
+closeSession.onclick = () => {
+  const sess = sessionTickets();
+  if (!sess.length) { alert('No hay tickets en la compra actual'); return; }
+  if (!confirm(`¿Cerrar la compra completa? Se guardan ${sess.length} tickets y empieza una compra nueva. La lista no se borra.`)) return;
+  S.sessionStart = Date.now();
+  save();
+};
+
+addBtn.onclick = () => { addItem(newItem.value); newItem.value = ''; };
+newItem.addEventListener('keydown', e => { if (e.key === 'Enter') addBtn.onclick(); });
+
+// ---------- Histórico mensual ----------
+let histKey = null;
+function monthKey(ts) {
+  const d = new Date(ts);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+}
+function monthLabel(k) {
+  const [y, m] = k.split('-').map(Number);
+  const txt = new Date(y, m - 1, 1).toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
+  return txt.charAt(0).toUpperCase() + txt.slice(1);
+}
+function renderHist() {
+  const keys = [...new Set(S.tickets.map(t => monthKey(t.date)))];
+  const cur = monthKey(Date.now());
+  if (!keys.includes(cur)) keys.push(cur);
+  keys.sort().reverse();
+  if (!histKey || !keys.includes(histKey)) histKey = cur;
+
+  histMonth.innerHTML = keys.map(k => `<option value="${k}" ${k === histKey ? 'selected' : ''}>${monthLabel(k)}</option>`).join('');
+
+  const list = S.tickets.filter(t => monthKey(t.date) === histKey);
+  const total = list.reduce((a, t) => a + t.total, 0);
+  const byStore = {};
+  list.forEach(t => byStore[t.store] = (byStore[t.store] || 0) + t.total);
+  const max = Math.max(0, ...Object.values(byStore));
+
+  // Mes anterior para comparar
+  const [y, m] = histKey.split('-').map(Number);
+  const prevKey = monthKey(new Date(y, m - 2, 1).getTime());
+  const prevTotal = S.tickets.filter(t => monthKey(t.date) === prevKey).reduce((a, t) => a + t.total, 0);
+  const diff = +(total - prevTotal).toFixed(2);
+
+  histSummary.innerHTML = `
+    <div class="big-num">${eur(total)}</div>
+    <div class="muted">${list.length} tickets · ${Object.keys(byStore).length} tiendas</div>
+    ${prevTotal ? `<div class="muted ${diff > 0 ? 'warn' : ''}" style="margin-top:4px">${diff >= 0 ? '+' : ''}${eur(diff)} frente a ${monthLabel(prevKey)} (${eur(prevTotal)})</div>` : ''}`;
+
+  histStores.innerHTML = Object.entries(byStore).sort((a, b) => b[1] - a[1]).map(([s, v]) => {
+    const pct = max ? Math.round(v / max * 100) : 0;
+    const share = total ? Math.round(v / total * 100) : 0;
+    return `<div class="bar-row">
+      <div class="row"><span style="flex:1">${esc(s)}</span><strong>${eur(v)} · ${share}%</strong></div>
+      <div class="bar"><div style="width:${pct}%"></div></div>
+    </div>`;
+  }).join('') || '<p class="muted">Sin tickets este mes.</p>';
+
+  histTickets.innerHTML = list.length
+    ? [...list].sort((a, b) => b.date - a.date).map(t => `
+        <div class="tk">
+          <div class="row"><strong style="flex:1">${esc(t.store)}</strong><strong>${eur(t.total)}</strong></div>
+          <div class="muted">${new Date(t.date).toLocaleDateString('es-ES', { day:'numeric', month:'short' })} · ${t.items.length} productos</div>
+        </div>`).join('')
+    : '<p class="muted">Sin tickets este mes.</p>';
+}
+histMonth.onchange = () => { histKey = histMonth.value; renderHist(); };
+
+function showTab(t) {
+  viewCompra.hidden = t !== 'compra';
+  viewHist.hidden = t !== 'hist';
+  tabCompra.className = 'tab' + (t === 'compra' ? ' on' : '');
+  tabHist.className = 'tab' + (t === 'hist' ? ' on' : '');
+  if (t === 'hist') renderHist();
+  window.scrollTo(0, 0);
+}
+tabCompra.onclick = () => showTab('compra');
+tabHist.onclick = () => showTab('hist');
+
+render();
+</script>
+</body>
+</html>
